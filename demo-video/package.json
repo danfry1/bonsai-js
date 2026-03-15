@@ -1,0 +1,23 @@
+{
+  "name": "bonsai-js-demo-video",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio",
+    "build": "remotion render DemoVideo out/demo.mp4",
+    "build:gif": "remotion render DemoVideo out/demo.gif"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.435",
+    "@remotion/google-fonts": "4.0.435",
+    "@remotion/transitions": "4.0.435",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "4.0.435",
+    "typescript": "^5.5.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0"
+  }
+}
