@@ -50,6 +50,8 @@ expr.addContextFunction('lookupTier', async (ctx, userId) => {
   return tier
 })
 
+// Compile once per distinct rule string and reuse. A production engine with an
+// unbounded set of rules would bound this with an LRU; the rule set here is small.
 const compiledCache = new Map<string, ReturnType<typeof expr.compile>>()
 
 function getCompiled(rule: string): ReturnType<typeof expr.compile> {

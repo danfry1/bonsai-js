@@ -16,10 +16,9 @@ export function LiveTester({ flagKey, version }: { flagKey: string; version: num
   }, [])
 
   useEffect(() => {
-    const user = users.find((u) => u.id === selectedId)
-    if (!user) return
-    evaluate(flagKey, user).then(setResult)
-  }, [flagKey, selectedId, users, version])
+    if (!selectedId) return
+    evaluate(flagKey, selectedId).then(setResult)
+  }, [flagKey, selectedId, version])
 
   return (
     <div className="pane">

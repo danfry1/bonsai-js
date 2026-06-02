@@ -7,6 +7,7 @@ import { sampleContext } from './schema.js'
 // validation and autocomplete in the editor reflect precisely what the server will
 // accept and evaluate.
 export const expr = bonsai({
+  timeout: 100,
   maxDepth: 50,
   allowedProperties: [...ALLOWED_PROPERTIES],
 })

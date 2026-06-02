@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test'
-import { listFlags, listUsers, getFlag, getTier, setFlagRule } from './db.js'
+import { listFlags, listUsers, getFlag, getUser, getTier, setFlagRule } from './db.js'
 
 test('seeds four flags', () => {
   expect(listFlags().map((f) => f.key).sort()).toEqual(
@@ -18,6 +18,11 @@ test('seeds sample users spanning rule branches', () => {
   const ids = listUsers().map((u) => u.id)
   expect(ids).toContain('u_pro_gb')
   expect(ids).toContain('u_free_us')
+})
+
+test('getUser looks up a seeded user by id', () => {
+  expect(getUser('u_pro_gb')?.country).toBe('GB')
+  expect(getUser('nope')).toBeUndefined()
 })
 
 test('getTier reflects the tier map', () => {

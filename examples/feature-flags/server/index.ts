@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { listFlags, listUsers, getFlag, setFlagRule, type User } from './db.js'
+import { listFlags, listUsers, getFlag, getUser, setFlagRule } from './db.js'
 import { evaluateRule, validateRule } from './rules-engine.js'
 
 const app = new Hono()
@@ -27,11 +27,15 @@ app.put('/flags/:key/rule', async (c) => {
 })
 
 app.post('/evaluate', async (c) => {
-  const body = (await c.req.json()) as { flagKey?: string; user?: User }
+  const body = (await c.req.json()) as { flagKey?: string; userId?: string }
   const flag = body.flagKey ? getFlag(body.flagKey) : undefined
   if (!flag) return c.json({ error: 'unknown flag' }, 404)
-  if (!body.user) return c.json({ error: 'missing user' }, 400)
-  const result = await evaluateRule(flag.rule, body.user)
+  // The client sends only a user id; the server loads the trusted user record
+  // from its own store. In production this would be your real database, not the
+  // in-memory mock. Never let the caller supply the data a rule is evaluated against.
+  const user = body.userId ? getUser(body.userId) : undefined
+  if (!user) return c.json({ error: 'unknown user' }, 404)
+  const result = await evaluateRule(flag.rule, user)
   return c.json(result)
 })
 

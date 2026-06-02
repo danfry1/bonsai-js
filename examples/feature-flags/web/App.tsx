@@ -35,10 +35,16 @@ export function App() {
             <h2>{active.key}</h2>
             <BeforeAfter flag={{ ...active, rule: draftRule }} />
             <RuleEditor
+              key={active.key}
               flagKey={active.key}
               rule={draftRule}
               onChange={setDraftRule}
-              onSaved={() => setVersion((v) => v + 1)}
+              onSaved={() => {
+                // Keep local flag state in sync with what we just saved, so navigating
+                // away and back shows the saved rule rather than the stale seed value.
+                setFlags((fs) => fs.map((f) => (f.key === active.key ? { ...f, rule: draftRule } : f)))
+                setVersion((v) => v + 1)
+              }}
             />
             <SafetyProbe />
           </>

@@ -106,6 +106,10 @@ export function listUsers(): User[] {
   return users
 }
 
+export function getUser(id: string): User | undefined {
+  return users.find((u) => u.id === id)
+}
+
 export function getTier(userId: string): string {
   return tiers[userId] ?? 'free'
 }

@@ -25,11 +25,11 @@ export async function saveRule(key: string, rule: string): Promise<SaveRuleResul
   return res.json()
 }
 
-export async function evaluate(flagKey: string, user: User): Promise<EvalResult> {
+export async function evaluate(flagKey: string, userId: string): Promise<EvalResult> {
   const res = await fetch(`${BASE}/evaluate`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ flagKey, user }),
+    body: JSON.stringify({ flagKey, userId }),
   })
   return res.json()
 }
