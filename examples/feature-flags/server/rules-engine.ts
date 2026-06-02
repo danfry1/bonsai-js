@@ -1,6 +1,7 @@
 import { bonsai, formatBonsaiError, type ValidationResult } from 'bonsai-js'
 import { arrays } from 'bonsai-js/stdlib'
 import { getTier, type User } from './db.js'
+import { ALLOWED_PROPERTIES } from '../shared/policy.js'
 
 export interface EnrichEntry {
   fn: string
@@ -33,13 +34,7 @@ const expr = bonsai<EvalContext>({
   timeout: 50,
   maxDepth: 50,
   maxArrayLength: 10_000,
-  allowedProperties: [
-    'user', 'id', 'plan', 'country', 'purchases', 'amount', 'signupDays', 'tickets',
-    // Array methods used in rules
-    'some', 'every', 'filter', 'find', 'map', 'length',
-    // stdlib transform names (used via pipe)
-    'count',
-  ],
+  allowedProperties: [...ALLOWED_PROPERTIES],
 }).use(arrays)
 
 // Async, context-aware: mirrors a real "enrich from the DB" lookup and records the call
