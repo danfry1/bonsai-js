@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.app { display: grid; grid-template-columns: 220px 1fr 320px; height: 100vh; }
+.pane { padding: 16px; overflow: auto; border-right: 1px solid #8884; }
+.flag { padding: 8px; border-radius: 6px; cursor: pointer; }
+.flag.active { background: #4f46e533; }
+.editor textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace; font-size: 14px; }
+.error { color: #dc2626; font-family: ui-monospace, monospace; white-space: pre-wrap; }
+.ok { color: #16a34a; }
+.completions { border: 1px solid #8888; border-radius: 6px; max-height: 180px; overflow: auto; }
+.completions div { padding: 4px 8px; cursor: pointer; }
+.completions div:hover { background: #4f46e533; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+.badge.match { background: #16a34a33; }
+.badge.nomatch { background: #dc262633; }
+pre { background: #8881; padding: 12px; border-radius: 6px; overflow: auto; }

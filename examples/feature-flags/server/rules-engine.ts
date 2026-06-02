@@ -1,5 +1,6 @@
-import { bonsai, formatBonsaiError, type ValidationResult } from 'bonsai-js'
+import { bonsai, formatBonsaiError, type ExpressionReferences, type ValidationResult } from 'bonsai-js'
 import { arrays } from 'bonsai-js/stdlib'
+import type { BonsaiPlugin } from 'bonsai-js'
 import { getTier, type User } from './db.js'
 import { ALLOWED_PROPERTIES } from '../shared/policy.js'
 
@@ -17,12 +18,12 @@ interface EvalContext {
 export interface EvalResult {
   matched: boolean | null
   ms: number
-  references: ValidationResult['references']
+  references: ExpressionReferences
   enrichment: EnrichEntry[]
   error?: { type: string; message: string; formatted?: string }
 }
 
-const EMPTY_REFS: ValidationResult['references'] = {
+const EMPTY_REFS: ExpressionReferences = {
   identifiers: [],
   transforms: [],
   functions: [],
@@ -35,7 +36,7 @@ const expr = bonsai<EvalContext>({
   maxDepth: 50,
   maxArrayLength: 10_000,
   allowedProperties: [...ALLOWED_PROPERTIES],
-}).use(arrays)
+}).use(arrays as unknown as BonsaiPlugin<EvalContext>)
 
 // Async, context-aware: mirrors a real "enrich from the DB" lookup and records the call
 // onto the live context so the UI can show what fired.
