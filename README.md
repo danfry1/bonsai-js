@@ -36,6 +36,13 @@ npm install bonsai-js
 - Build reusable compiled rules for hot paths.
 - Add a small expression language to a product without shipping a large runtime dependency tree.
 
+## Example app
+
+See [`examples/feature-flags/`](./examples/feature-flags/) for a runnable feature-flag
+targeting console: admins author rules in a UI, a Hono server evaluates them safely
+with autocomplete, validation, allowlisting, and async enrichment. No redeploy to
+change a rule.
+
 ## Quick Start
 
 ```ts
