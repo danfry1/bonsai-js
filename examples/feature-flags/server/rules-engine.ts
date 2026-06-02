@@ -1,6 +1,4 @@
 import { bonsai, formatBonsaiError, type ExpressionReferences, type ValidationResult } from 'bonsai-js'
-import { arrays } from 'bonsai-js/stdlib'
-import type { BonsaiPlugin } from 'bonsai-js'
 import { getTier, type User } from './db.js'
 import { ALLOWED_PROPERTIES } from '../shared/policy.js'
 
@@ -36,7 +34,13 @@ const expr = bonsai<EvalContext>({
   maxDepth: 50,
   maxArrayLength: 10_000,
   allowedProperties: [...ALLOWED_PROPERTIES],
-}).use(arrays as unknown as BonsaiPlugin<EvalContext>)
+})
+
+// Register the one pipe transform our rules use. We register it directly instead of
+// `use(arrays)` so the same transforms are guaranteed present on the browser instance
+// too (see web/bonsai.ts) — keeping client-side autocomplete/validation in exact sync
+// with what the server can evaluate.
+expr.addTransform('count', (value) => (Array.isArray(value) ? value.length : 0))
 
 // Async, context-aware: mirrors a real "enrich from the DB" lookup and records the call
 // onto the live context so the UI can show what fired.
