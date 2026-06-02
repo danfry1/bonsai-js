@@ -64,7 +64,7 @@ export function RuleEditor({
       )}
       {validation.valid ? (
         <p className="ok">
-          valid · reads {validation.references.identifiers.join(', ') || '—'}
+          valid · reads {validation.references.identifiers.join(', ') || '(none)'}
           {validation.references.transforms.length > 0 && ` · transforms ${validation.references.transforms.join(', ')}`}
           {validation.references.functions.length > 0 && ` · functions ${validation.references.functions.join(', ')}`}
         </p>

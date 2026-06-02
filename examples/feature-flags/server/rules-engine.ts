@@ -38,7 +38,7 @@ const expr = bonsai<EvalContext>({
 
 // Register the one pipe transform our rules use. We register it directly instead of
 // `use(arrays)` so the same transforms are guaranteed present on the browser instance
-// too (see web/bonsai.ts) — keeping client-side autocomplete/validation in exact sync
+// too (see web/bonsai.ts), keeping client-side autocomplete/validation in exact sync
 // with what the server can evaluate.
 expr.addTransform('count', (value) => (Array.isArray(value) ? value.length : 0))
 

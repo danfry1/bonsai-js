@@ -17,7 +17,7 @@ export function BeforeAfter({ flag }: { flag: Flag }) {
       ) : (
         <>
           <pre>{flag.rule}</pre>
-          <small>Edited live below. Stored in the DB. In effect on the next request -- no deploy.</small>
+          <small>Edited live below. Stored in the DB. In effect on the next request, no deploy needed.</small>
         </>
       )}
     </div>
