@@ -26,6 +26,7 @@ import {
   overlaps,
   sameType,
   t,
+  typeHash,
   TypeBudgetExceeded,
   unionMembers,
   unionOf,
@@ -463,6 +464,64 @@ function constantText(node: Node): string | undefined {
   return text
 }
 
+/**
+ * The element type of a list literal: its rows joined where they differ only in
+ * their source literals, so a table of literal rows is one member
+ * (`[{tier: "a"}, {tier: "b"}]` holds `{ tier: "a" | "b" }`), not one per row,
+ * which every later call would walk. Rows of different shapes once widened
+ * (`{a: 1, b: "x"}` next to `{a: "s", b: true}`, or tagged rows) stay apart, as
+ * they did when rows widened: so the element type only narrows what widening
+ * gave, never loses which fields go together.
+ */
+function joinRows(items: readonly Type[], collapse = true): Type {
+  const out: Type[] = []
+  // Rows by the shape they widen to: lists and exact maps.
+  const buckets = new Map<number, { shape: Type; rows: Type[] }[]>()
+  for (const item of items) {
+    for (const member of unionMembers(item)) {
+      const joinable =
+        member.kind === 'list' ||
+        (member.kind === 'map' && member.rest === undefined && isExact(member))
+      if (!joinable) {
+        out.push(member)
+        continue
+      }
+      const shape = widenFresh(member)
+      const hash = typeHash(shape)
+      let bucket = buckets.get(hash)
+      if (bucket === undefined) buckets.set(hash, (bucket = []))
+      const group = bucket.find((candidate) => sameType(candidate.shape, shape))
+      if (group === undefined) bucket.push({ shape, rows: [member] })
+      else group.rows.push(member)
+    }
+  }
+  for (const bucket of buckets.values()) {
+    for (const { rows } of bucket) {
+      const first = rows[0]
+      if (rows.length === 1) out.push(first)
+      else if (first.kind === 'list')
+        out.push(
+          t.list(
+            joinRows(
+              rows.map((row) => (row as typeof first).element),
+              collapse,
+            ),
+          ),
+        )
+      else if (first.kind === 'map') {
+        const fields: Record<string, Type> = {}
+        for (const key of Object.keys(first.fields))
+          fields[key] = joinRows(
+            rows.map((row) => (row as typeof first).fields[key]),
+            collapse,
+          )
+        out.push(exactObject(fields))
+      }
+    }
+  }
+  return unionOf(out, collapse)
+}
+
 /** The map a union of maps reads as: fields every member has, the rest optional. */
 function mergeMaps(type: Type & { kind: 'union' }): MapType | undefined {
   const members = unionMembers(type)
@@ -499,7 +558,7 @@ export function analyze(root: Node, env: CheckEnv, options: CheckOptions = {}): 
   const outerSuggestions = suggestionsLeft
   suggestionsLeft = MAX_SUGGESTIONS
   try {
-    return withTypeBudget(CHECK_BUDGET, () => analyzeWithin(root, env, options))
+    return withTypeBudget(CHECK_BUDGET, () => analyzeWithin(root, env, options), widenFresh)
   } catch (error) {
     if (isStackOverflow(error)) throw tooDeep(undefined, error)
     if (!(error instanceof TypeBudgetExceeded)) throw error
@@ -623,11 +682,21 @@ function analyzeWithin(root: Node, env: CheckEnv, options: CheckOptions): Analys
     if (extra !== undefined) report('EXPECTED_TYPE', extra, resultSpan(boundRoot), 'warning')
     checkResult = containsAny(raw) || !isProvenAssignable(raw, options.expected)
   }
-  const type = widen(raw)
+  // Literals from the source stay literal while checking, so `["a"].map(f(.))` can meet
+  // an enum parameter. The program's type reports them as their kinds, unless the
+  // expected type needs them (`["free"]` for a list of plans stays `"free"[]`).
+  const widened = widen(widenFresh(raw))
+  const type =
+    options.expected !== undefined &&
+    !isAssignable(widened, options.expected) &&
+    isAssignable(raw, options.expected)
+      ? widen(raw)
+      : widened
 
   /**
-   * The type of `node`. `expected` is the type the context wants, so a literal
-   * that fits it (`"pro"` for a plan enum) keeps its literal type in lists and maps.
+   * The type of `node`. `expected` is the type the context wants. Literals keep
+   * their literal types in lists and maps (values never change, so `["pro"]`
+   * can meet a list of plans later); a call's result widens them (see widenFresh).
    */
   function check(node: Node, scope: Scope, expected?: Type): Type {
     chargeTypeWork(1)
@@ -666,16 +735,6 @@ function analyzeWithin(root: Node, env: CheckEnv, options: CheckOptions): Analys
 
   function markAsync(node: Node, child: Node): void {
     if (asyncNodes.has(child)) asyncNodes.add(node)
-  }
-
-  /** The literal type when it satisfies the expected type, otherwise its base kind. */
-  function fit(actual: Type, expected: Type | undefined): Type {
-    return expected !== undefined &&
-      expected.kind !== 'any' &&
-      expected.kind !== 'var' &&
-      isAssignable(actual, expected)
-      ? actual
-      : widenFresh(actual)
   }
 
   function checkNode(node: Node, scope: Scope, expected: Type | undefined): Type {
@@ -818,7 +877,7 @@ function analyzeWithin(root: Node, env: CheckEnv, options: CheckOptions): Analys
                 item,
               )
           } else {
-            elements.push(fit(check(item, scope, expectedItem), expectedItem))
+            elements.push(check(item, scope, expectedItem))
             markAsync(node, item)
           }
         }
@@ -829,7 +888,13 @@ function analyzeWithin(root: Node, env: CheckEnv, options: CheckOptions): Analys
           expectedItem !== undefined &&
           expectedItem.kind !== 'any' &&
           elements.every((element) => isAssignable(element, expectedItem))
-        return t.list(unionOf(elements, !fits))
+        // An expected item type checks each row against it (a list of tagged
+        // objects), so rows are only joined when nothing expects them.
+        return t.list(
+          expectedItem === undefined || expectedItem.kind === 'any'
+            ? joinRows(elements)
+            : unionOf(elements, !fits),
+        )
       }
       case 'Map': {
         const expectedMap = expected === undefined ? undefined : mapOf(nonNull(expected))
@@ -900,7 +965,7 @@ function analyzeWithin(root: Node, env: CheckEnv, options: CheckOptions): Analys
             expectedMap === undefined || typeof entry.key !== 'string'
               ? undefined
               : (fieldOf(expectedMap, entry.key) ?? expectedMap.rest)
-          const valueType = fit(check(entry.value, scope, expectedField), expectedField)
+          const valueType = check(entry.value, scope, expectedField)
           markAsync(node, entry.value)
           const constant = typeof entry.key === 'string' ? entry.key : constantText(entry.key)
           if (typeof entry.key === 'string') fields[entry.key] = valueType
@@ -2121,8 +2186,8 @@ function unify(param: Type, arg: Type, b: Map<string, Type>): boolean {
   }
   switch (param.kind) {
     case 'var': {
-      // Bound as given: a declared enum stays an enum through first(), sort(),
-      // reduce(); literals from the source widen when a list or map holds them.
+      // Bound as given: a declared enum, or the literals of a list or map from
+      // the source, stays literal through first(), sort(), reduce().
       const existing = b.get(param.name)
       if (existing?.kind === 'any') return true
       if (existing === undefined || existing.kind === 'never') {

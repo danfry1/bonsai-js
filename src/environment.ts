@@ -43,6 +43,7 @@ import {
   isExact,
   isNullable,
   typeData,
+  widenFresh,
   type AnyType,
   type Infer,
   type InferVariables,
@@ -1034,7 +1035,8 @@ class CheckFailure {
     this.#analysis = analysis
     this.typeOf = (node) => {
       const found = analysis?.types.get(node)
-      return found === undefined ? undefined : deepFreeze(found)
+      // Source literals as their kinds, as the program's type and hover show them.
+      return found === undefined ? undefined : deepFreeze(widenFresh(found))
     }
   }
 

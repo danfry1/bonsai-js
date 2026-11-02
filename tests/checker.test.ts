@@ -232,3 +232,111 @@ describe('diagnostics', () => {
     expect(open.check('xs.filter(.x > 1).map(.y).sum()').ok).toBe(true)
   })
 })
+
+describe('source literals in lists and maps', () => {
+  const plans = bonsai({
+    variables: { b: t.boolean(), ls: t.list(t.list(t.string())) },
+    functions: {
+      enumIn: fn({ params: [t.enum('a', 'b')], returns: t.string(), run: (k) => k }),
+      pick: fn({ params: [t.list(t.enum('a', 'b'))], returns: t.number(), run: (ks) => ks.length }),
+    },
+  })
+
+  it.each([
+    '["a", "b"].map(enumIn(.))',
+    '["a", "b"].map(x => enumIn(x))',
+    'enumIn({k: "a"}.k)',
+    'let ks = ["a"]; pick(ks)',
+    '[{tier: "a"}].map(enumIn(.tier))',
+    'enumIn(["a", "b"].first() ?? "a")',
+  ])('keep their literal types for an enum parameter: %s', (source) => {
+    expect(plans.check(source).diagnostics).toEqual([])
+  })
+
+  it('join the rows of a table by shape, keeping their literals', () => {
+    expect(plans.check('[{tier: "a"}, {tier: "b"}].map(enumIn(.tier))').ok).toBe(true)
+    expect(plans.check('[["a"], ["b", "a"]].map(pick(.))').ok).toBe(true)
+    // Rows of different keys (tagged rows) stay apart.
+    const tagged = plans.check(
+      '[{kind: "c", r: 1}, {kind: "q", side: 2}].map(.kind == "c" ? 1 : 2)',
+    )
+    expect(tagged.diagnostics).toEqual([])
+  })
+
+  it('keep which fields go together in rows of different shapes', () => {
+    const shapes = bonsai({
+      functions: {
+        takeAB: fn({
+          params: [
+            t.list(
+              t.union(
+                t.object({ a: t.number(), b: t.string() }),
+                t.object({ a: t.string(), b: t.boolean() }),
+              ),
+            ),
+          ],
+          returns: t.number(),
+          run: (xs) => xs.length,
+        }),
+      },
+    })
+    expect(shapes.check('takeAB([{a: 1, b: "x"}, {a: "s", b: true}])').ok).toBe(true)
+    expect(shapes.check('let xs = [{a: 1, b: "x"}, {a: "s", b: true}]; takeAB(xs)').ok).toBe(true)
+  })
+
+  it('keep checking cheap for a table of rows of different shapes', () => {
+    const rows = (n: number): string =>
+      `[${Array.from({ length: n }, (_, i) => `{k${i}: "v${i}", name: "n${i}", w: ${i}}`).join(', ')}]`
+    const calls = Array.from({ length: 120 }, () => 'values(r).length').join(' + ')
+    for (const n of [8, 9, 32])
+      expect(plans.check(`let R = ${rows(n)}; R.map(r => ${calls})`).ok).toBe(true)
+  })
+
+  it('still reject a literal outside the enum, naming it', () => {
+    expect(plans.check('["a", "c"].map(enumIn(.))').diagnostics[0]?.message).toContain(
+      'enumIn("a" | "c")',
+    )
+  })
+
+  it('report a program type with the literals widened, unless the expected type needs them', () => {
+    expect(plans.compile('[1, 2]').type).toEqual(t.list(t.number()))
+    expect(plans.compile('{ a: 1 }').type).toEqual({ kind: 'map', fields: { a: t.number() } })
+    expect(plans.compile('[1, 2]', { expect: t.list(t.number()) }).type).toEqual(t.list(t.number()))
+    expect(plans.compile('["a"]', { expect: t.list(t.enum('a', 'b')) }).type).toEqual(
+      t.list(t.literal('a')),
+    )
+    const check = plans.check('[1, 2]')
+    expect(check.typeOf(check.ast as never)).toEqual(t.list(t.number()))
+  })
+
+  it('collapse a large table of literal rows instead of running out of check budget', () => {
+    const rows = (prefix: string, n: number): string =>
+      Array.from({ length: n }, (_, i) => `["${prefix}${i}", "Name ${prefix}${i}"]`).join(', ')
+    expect(plans.check(`[${rows('a', 500)}] + [${rows('b', 500)}]`).ok).toBe(true)
+    const seed = Array.from({ length: 400 }, (_, i) => `["a${i}"]`).join(', ')
+    expect(plans.check(`ls.reduce((acc, x) => acc + [x], [${seed}])`).ok).toBe(true)
+  })
+
+  it('keep checking a literal table cheap when calls bind through its rows', () => {
+    const table = (n: number): string =>
+      `[${Array.from({ length: n }, (_, i) => `{name: "n${i}", code: "c${i}", w: ${i}}`).join(', ')}]`
+    for (const n of [32, 33, 256]) {
+      const source = `let R = ${table(n)}; [R.map(x => values(x)).length, R.map(x => entries(x)).length, R.filter(x => values(x).length > 1).length]`
+      expect(plans.check(source).ok).toBe(true)
+    }
+    // One shape for the whole table, so each call costs the same whatever the row count.
+    const calls = Array.from({ length: 50 }, () => 'values(r).length + entries(r).length').join(
+      ' + ',
+    )
+    expect(plans.check(`let R = ${table(32)}; R.map(r => ${calls})`).ok).toBe(true)
+    expect(plans.check(`let R = ${table(128)}; values(R[0]).length`).diagnostics[0]?.code).toBe(
+      'NULLABLE_RECEIVER',
+    )
+  })
+
+  it('warn about a comparison constant data decides', () => {
+    expect(plans.check('let cfg = {debug: false}; cfg.debug == true').diagnostics[0]?.code).toBe(
+      'ALWAYS_FALSE',
+    )
+  })
+})

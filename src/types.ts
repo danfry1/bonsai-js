@@ -285,6 +285,13 @@ let interned: Map<number, UnionType[]> | undefined
 /** Unions at least this large are interned. */
 const INTERN_MIN_MEMBERS = 32
 
+/**
+ * Widens the source literals in a type (widenFresh), installed by the checker
+ * with its budget: source literals exist only while checking, and leaving it
+ * out of unionOf keeps it out of bundles that never check (fromSchema alone).
+ */
+let widenSource: ((type: Type) => Type) | undefined
+
 let lastWork = 0
 
 /** Type work the last completed budget used: a machine-independent measure of checking cost. */
@@ -295,17 +302,26 @@ export function lastTypeWork(): number {
 /** Raised when the installed type-work budget runs out. */
 export class TypeBudgetExceeded extends Error {}
 
-/** Runs `run` with a type-work budget; nested calls share the outer budget. */
-export function withTypeBudget<T>(budget: number, run: () => T): T {
+/**
+ * Runs `run` with a type-work budget; nested calls share the outer budget.
+ * `widenRows` (the checker passes widenFresh) lets wide unions widen source literals.
+ */
+export function withTypeBudget<T>(
+  budget: number,
+  run: () => T,
+  widenRows?: (type: Type) => Type,
+): T {
   if (meter !== undefined) return run()
   meter = { remaining: budget }
   interned = new Map()
+  widenSource = widenRows
   try {
     return run()
   } finally {
     lastWork = budget - meter.remaining
     meter = undefined
     interned = undefined
+    widenSource = undefined
   }
 }
 
@@ -522,7 +538,7 @@ function hashText(text: string): number {
 }
 
 /** A structural hash: equal types hash equally. Shared sub-types are hashed once. */
-function typeHash(type: Type): number {
+export function typeHash(type: Type): number {
   const cached = hashMemo.get(type)
   if (cached !== undefined) return cached
   chargeTypeWork(type.kind === 'union' ? 1 + (type.types.length >>> 2) : 1)
@@ -669,6 +685,14 @@ export function sameType(a: Type, b: Type): boolean {
 const MAX_UNION_LITERALS = 256
 
 /**
+ * Unions with more lists or maps holding source literals than this (rows of
+ * different shapes: rows of one shape join, see joinRows in the checker) widen
+ * those literals. Small: a call through each row of such a union costs about
+ * the square of their number (`rows.map(x => values(x))`).
+ */
+const MAX_LITERAL_ROWS = 8
+
+/**
  * Flattens, de-duplicates, and simplifies a union, in time linear in its
  * members. `collapse` widens very wide literal unions (see MAX_UNION_LITERALS).
  */
@@ -735,6 +759,20 @@ function unionOfAll(types: readonly Type[], collapse: boolean): Type {
   // A literal next to its own base kind is redundant.
   const baseKinds = new Set<string>()
   for (const type of flat) if (type.kind !== 'literal') baseKinds.add(type.kind)
+  if (collapse && widenSource !== undefined && flat.length > MAX_LITERAL_ROWS) {
+    // Lists and maps holding source literals (the rows of a literal table) are
+    // capped too: past the limit they widen their literals, so rows of one
+    // shape join into one member.
+    const widenRow = widenSource
+    let holding = 0
+    for (const type of flat) if (type.kind !== 'literal' && widenRow(type) !== type) holding++
+    if (holding > MAX_LITERAL_ROWS) {
+      for (let i = 0; i < flat.length; i++) {
+        const type = flat[i]
+        if (type.kind !== 'literal') flat[i] = widenRow(type)
+      }
+    }
+  }
   if (collapse && flat.length > MAX_UNION_LITERALS) {
     const counts = new Map<string, number>()
     for (const type of flat) {

@@ -15,9 +15,18 @@ import {
   unionMembers,
   unionOf,
   widen,
+  widenFresh,
   type MapType,
   type Type,
 } from '../types.js'
+
+/**
+ * A type as the service shows it: literals from the source as their kinds, as
+ * a program's type reports them; declared literal types (enums) as written.
+ */
+function shown(type: Type): string {
+  return formatType(widenFresh(type))
+}
 
 export type CompletionKind =
   | 'value'
@@ -365,7 +374,7 @@ export function createLanguageService(
       return isExact(member) ? t.null() : t.any()
     }
     for (const name of names) {
-      const detail = formatType(
+      const detail = shown(
         analysis.probeMembers?.get(name) ?? unionOf(maps.map((member) => readOf(member, name))),
       )
       if (IDENTIFIER.test(name)) {
@@ -429,13 +438,13 @@ export function createLanguageService(
       items.push({
         label: '.',
         kind: 'local',
-        detail: formatType(scope.it),
+        detail: shown(scope.it),
         documentation: 'The current item',
         insertText: '.',
       })
     }
     for (const [name, type] of scope?.locals ?? []) {
-      items.push({ label: name, kind: 'local', detail: formatType(type), insertText: name })
+      items.push({ label: name, kind: 'local', detail: shown(type), insertText: name })
     }
     for (const [name, type] of Object.entries(checkEnv.variables ?? {})) {
       items.push({ label: name, kind: 'variable', detail: formatType(type), insertText: name })
@@ -499,7 +508,7 @@ export function createLanguageService(
     return {
       start: node.start,
       end: node.end,
-      detail: formatType(type.kind === 'literal' ? widen(type) : type),
+      detail: shown(type.kind === 'literal' ? widen(type) : type),
     }
   }
 
