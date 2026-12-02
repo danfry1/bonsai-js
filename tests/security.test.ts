@@ -86,7 +86,7 @@ describe('sandbox', () => {
 
   it('produced maps are plain objects and skip blocked keys from spread host data', () => {
     const hostile = JSON.parse('{"__proto__": {"polluted": true}, "ok": 1}') as object
-    const result = env.evaluateSync('{ ...h, x: 1 }', { h: hostile }) as Record<string, unknown>
+    const result = env.evaluateSync<Record<string, unknown>>('{ ...h, x: 1 }', { h: hostile })
     expect(Object.getPrototypeOf(result)).toBe(Object.prototype)
     expect(Object.keys(result).sort()).toEqual(['ok', 'x'])
     expect(({} as Record<string, unknown>).polluted).toBe(undefined)

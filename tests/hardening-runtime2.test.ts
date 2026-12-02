@@ -171,8 +171,8 @@ describe('sorting', () => {
 
   it('is stable, in both directions', () => {
     const items = Array.from({ length: 500 }, (_, i) => ({ k: i % 7, i }))
-    const asc = env.evaluateSync('items.sortBy(.k)', { items }) as { k: number; i: number }[]
-    const desc = env.evaluateSync('items.sortBy(.k, "desc")', { items }) as typeof asc
+    const asc = env.evaluateSync<{ k: number; i: number }[]>('items.sortBy(.k)', { items })
+    const desc = env.evaluateSync<typeof asc>('items.sortBy(.k, "desc")', { items })
     const reference = [...items].sort((a, b) => a.k - b.k)
     expect(asc).toEqual(reference)
     expect(desc).toEqual([...items].sort((a, b) => b.k - a.k))

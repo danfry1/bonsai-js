@@ -109,7 +109,7 @@ describe('produced lists never hold host undefined', () => {
     'values(groupBy(xs, (x) => "g"))[0]',
   ])('%s', (source) => {
     for (const list of [xs, holes]) {
-      const result = env.evaluateSync(source, { xs: list }) as unknown[]
+      const result = env.evaluateSync<unknown[]>(source, { xs: list })
       expect(result.includes(undefined)).toBe(false)
       expect(result.includes(null)).toBe(true)
     }

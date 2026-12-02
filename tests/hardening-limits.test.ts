@@ -237,7 +237,7 @@ describe('unique is linear and agrees with ==', () => {
   test.prop([fc.array(fc.jsonValue({ maxDepth: 3 }), { maxLength: 12 })])(
     'keeps exactly the first of each group of equal items',
     (items) => {
-      const got = env.evaluateSync('xs.unique()', { xs: items }) as unknown[]
+      const got = env.evaluateSync<unknown[]>('xs.unique()', { xs: items })
       const eq = env.compile('a == b')
       const expected: unknown[] = []
       for (const item of items) {
