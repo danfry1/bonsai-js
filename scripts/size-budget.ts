@@ -51,8 +51,10 @@ const cases: SizeCase[] = [
     // builtins option landed (2026-10-24), for bonsai-js/runtime/core; 69.5 KB
     // for check errors that say how to fix a non-boolean in logic (`??` for a
     // default written with ||, x != null or x != 0 for a condition); 69.7 KB
-    // for trailing t.optional host parameters and finite host results (2026-11-02).
-    maxGzipBytes: 69_700,
+    // for trailing t.optional host parameters and finite host results (2026-11-02);
+    // 70.0 KB after tsdown 0.23.7 (rolldown 1.3.3) emitted a slightly larger
+    // bundle with no library change (2026-12-02).
+    maxGzipBytes: 70_000,
   },
   {
     // The lite entry: checking and evaluating, without explaining and partial
@@ -80,10 +82,11 @@ const cases: SizeCase[] = [
   },
   {
     // The main entry with fromSchema. 74.1 KB for trailing t.optional host
-    // parameters and finite host results (2026-11-02).
+    // parameters and finite host results (2026-11-02); 74.3 KB after tsdown
+    // 0.23.7 (2026-12-02).
     name: "bonsai({ variables: { a: fromSchema(...) } }).evaluateSync('1 + 2')",
     source: `import { bonsai, fromSchema } from ${entry}\nconsole.log(bonsai({ variables: { a: fromSchema({ type: 'string' }) } }).evaluateSync('1 + 2'))`,
-    maxGzipBytes: 74_100,
+    maxGzipBytes: 74_300,
   },
   {
     name: 'error helpers only',
@@ -99,10 +102,10 @@ const cases: SizeCase[] = [
   {
     // The editor entry on its own: the checker without the compiler or runtime.
     // 47.4 KB once a never-null ?? took its left side's type and blocked names
-    // checked as null (2026-10-26).
+    // checked as null (2026-10-26); 47.5 KB after tsdown 0.23.7 (2026-12-02).
     name: 'language service only',
     source: `import { createLanguageService } from ${serviceEntry}\nconsole.log(createLanguageService)`,
-    maxGzipBytes: 47_400,
+    maxGzipBytes: 47_500,
   },
   {
     // Evaluating artifacts without the checker: the parser, binding, compiler,
