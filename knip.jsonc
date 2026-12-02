@@ -8,16 +8,17 @@
   "entry": [
     "tests/**/*.test.ts",
     "scripts/*.ts"
-    // website/.vitepress lives under a dot-directory knip does not match, so a
-    // website entry pattern only produces a "no matches" hint.
+    // The VitePress plugin discovers website/.vitepress on its own. A hand-written
+    // entry pattern for that dot-directory only produces a "no matches" hint.
   ],
   "project": ["src/**/*.ts"],
   // npm is consumed by the release workflow, which knip does not trace. It
   // remains a devDependency so CI executes a lockfile-pinned, integrity-checked
   // binary instead of a registry fallback (OSSF Scorecard Pinned-Dependencies).
-  // The heading font and the playground's editor commands are imported only by
-  // the website theme, which knip does not scan (see the entry note above).
-  "ignoreDependencies": ["npm", "@fontsource-variable/bricolage-grotesque", "@codemirror/commands"],
+  // The playground loads editor commands with a dynamic import inside a Vue
+  // SFC, which knip does not trace. The heading font is a static CSS import,
+  // so knip counts it and it is not listed here.
+  "ignoreDependencies": ["npm", "@codemirror/commands"],
   "rules": {
     // Unused *value* exports are real dead code and fail the gate. Unused *type*
     // exports are not: for a parser library the exported AST/error interfaces are
