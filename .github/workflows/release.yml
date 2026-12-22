@@ -31,16 +31,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           package-manager-cache: false
-          node-version: 24
+          # Exact, because the npm it ships does the publishing: 24.21.0 has npm 11.19, and
+          # staged publishing needs 11.15 or later.
+          node-version: 24.21.0
           registry-url: https://registry.npmjs.org
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
-
-      # Put the lockfile-pinned npm (a devDependency, integrity-checked by bun
-      # install) ahead of the runner's bundled npm for the rest of the job.
-      - name: Use repo-pinned npm
-        run: echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Audit dependencies
         run: bun audit --audit-level=high

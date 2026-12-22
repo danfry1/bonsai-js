@@ -16,11 +16,6 @@ updates:
       # major would let the type-checker accept Node APIs newer than our floor.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # npm publishes releases (npm pack, npm stage publish in release.yml), and a
-      # staged publish cannot be rehearsed without releasing. Take its majors
-      # deliberately, alongside a release, rather than from a weekly update.
-      - dependency-name: "npm"
-        update-types: ["version-update:semver-major"]
       # Vitest 5 skips tests inside describe blocks during Stryker's mutant runs
       # (stryker-js#6265), so every mutant survives. Remove these once
       # @stryker-mutator/vitest-runner 10.1.1 or later is adopted with vitest 5.

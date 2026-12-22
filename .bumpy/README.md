@@ -8,7 +8,7 @@ Bumpy is a modern versioning tool for JavaScript/TypeScript projects (monorepos 
 
 1. When you make a change that should trigger a release, create a bump file (typically one per PR)
 2. Bump files accumulate on your main branch until you're ready to release
-3. At release time `bun run bump:version` merges all pending bumps, updating `version` in `package.json` and `CHANGELOG.md`. Publishing stays on this repo's tag-driven staged-publish flow (see [CONTRIBUTING.md](../CONTRIBUTING.md#releasing)), not bumpy.
+3. At release time `bun run bump:version` merges all pending bumps, updating `version` in `package.json` and `CHANGELOG.md`. Publishing stays on this repo's tag-driven staged-publish flow (see [RELEASING.md](../RELEASING.md)), not bumpy.
 
 ## Creating bump files
 
