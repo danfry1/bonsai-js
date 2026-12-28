@@ -158,7 +158,7 @@
     "@types/pg": "8.23.1",
     "@valibot/to-json-schema": "1.8.1",
     "@varlock/bumpy": "1.19.0",
-    "arktype": "2.2.8",
+    "arktype": "3.0.11",
     "@vitest/coverage-v8": "4.1.12",
     "fast-check": "4.11.0",
     "knip": "6.56.0",
